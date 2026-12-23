@@ -1,6 +1,6 @@
 import * as T from './three.bundle.js';
+import {renderer,loop,creased,mergeStatic,warm,still} from './viewer.js';
 const box=document.getElementById('stage'),$=i=>document.getElementById(i),load=$('loading');
-const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const st={power:false,lights:false,open:1,apart:0,cells:false};
 const now={power:0,lights:0,open:1,apart:0,cells:0};
 
@@ -11,9 +11,7 @@ async function bin(url){ // stream, so a slow phone sees real progress
   const o=new Uint8Array(n);let k=0;for(const c of all){o.set(c,k);k+=c.length}return o.buffer}
 
 function main(buf){
-const R=new T.WebGLRenderer({antialias:true,alpha:true});
-R.setPixelRatio(Math.min(devicePixelRatio,2));R.toneMapping=T.ACESFilmicToneMapping;R.shadowMap.enabled=true;
-box.append(R.domElement);R.domElement.setAttribute('role','img');R.domElement.setAttribute('aria-label','3D model of the battery. Drag to rotate.');
+const {R,quality}=renderer(box,'3D model of the battery. Drag to rotate.');
 const S=new T.Scene(),cam=new T.PerspectiveCamera(32,1,10,6000);
 S.environment=new T.PMREMGenerator(R).fromScene(new T.RoomEnvironment(),.04).texture;S.environmentIntensity=.95;
 const key=new T.DirectionalLight(0xffffff,2.6);key.position.set(-520,430,260);key.castShadow=true;key.shadow.mapSize.set(1024,1024);
@@ -33,8 +31,8 @@ const where={'cell holder':['base',body],joiner:['joiner',petg2],'top case':['to
 for(const [n,a,nv,b,nf] of head){
   const q=new Int16Array(buf,4+len+a,nv*3),f=new Float32Array(nv*3);for(let i=0;i<f.length;i++)f[i]=q[i]/100;
   let g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(f,3));g.setIndex(new T.BufferAttribute(new Uint16Array(buf,4+len+b,nf*3),1));
-  g=T.toCreasedNormals(g,.6);
-  const w=where[n],m=new T.Mesh(g,w?w[1]:petg);m.castShadow=m.receiveShadow=true;P[n]=m;
+  g=creased(g,.6);
+  const w=where[n],m=new T.Mesh(g,w?w[1]:petg);m.name=n;m.castShadow=m.receiveShadow=true;P[n]=m;
   if(w)G[w[0]].add(m);else{g.translate(53,0,-213);cover.add(m)}
 }
 const add=(p,geo,mat,x,y,z,rx=0,ry=0,rz=0)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=true;p.add(m);return m};
@@ -50,7 +48,7 @@ for(const [x,y] of [[-51.6,-52.6],[-51.6,52.6],[16.1,-54.4],[16.1,54.4],[83.9,-5
 // carrying strap through the lid slots
 {const N=40,w=15,p=[],ix=[];for(let i=0;i<=N;i++){const a=Math.PI*i/N,y=-49.2*Math.cos(a),z=212+78*Math.pow(Math.sin(a),.75);for(const s of[-1,1])for(const d of[0,1.6])p.push(19.6+s*w,y*(1+d/60),z+d)}
 for(let i=0;i<N;i++){const a=i*4,b=a+4;for(const [s,t] of[[0,2],[2,3],[3,1],[1,0]])ix.push(a+s,a+t,b+s,b+s,a+t,b+t)}
-const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(p),3));g.setIndex(ix);const m=new T.Mesh(T.toCreasedNormals(g,.5),M(0x1b1c1f,{roughness:.95,side:T.DoubleSide}));m.castShadow=true;G.lid.add(m)}
+const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(p),3));g.setIndex(ix);const m=new T.Mesh(creased(g,.5),M(0x1b1c1f,{roughness:.95,side:T.DoubleSide}));m.castShadow=true;G.lid.add(m)}
 // Anderson ports: a red and a black half in each opening
 for(const y of[31.15,-2.2])for(const s of[-1,1]){const h=s<0?red:black;add(G.top,new T.BoxGeometry(12,7.7,7.6),h,-44.5,y+s*3.95,200.2);add(G.top,new T.BoxGeometry(1,4.6,2.2),steel,-50.3,y+s*3.95,199.6)}
 // USB / PD module behind the front opening
@@ -71,15 +69,23 @@ const lamps=[],beams=[],spots=[];
 const fade=label(8,256,(c,w,h)=>{const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#fff');g.addColorStop(.12,'#9a9a9a');g.addColorStop(.4,'#333');g.addColorStop(.85,'#000');c.fillStyle=g;c.fillRect(0,0,w,h)});
 for(const y of[-35.4,35.4]){add(G.top,cyl(10.6,3,48),black,87.8,y,188.6,0,0,H);
  const m=new T.MeshStandardMaterial({color:0xe9f0f6,roughness:.12,metalness:.2,emissive:0xf2f7ff,emissiveIntensity:0});add(G.top,cyl(7.6,2,40),m,89.2,y,188.6,0,0,H);lamps.push(m);
- for(const k of[1,.8,.6,.42,.26]){const bm=new T.MeshBasicMaterial({map:fade,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
-  const o=new T.Mesh(new T.CylinderGeometry(7,15+75*k,380,48,1,true),bm);o.position.set(89+191,y,188.6);o.rotation.z=H;o.visible=false;o.raycast=()=>{};G.top.add(o);beams.push(o)}
- const s=new T.SpotLight(0xeaf2ff,0,1500,.34,.6,1);s.position.set(92,y,188.6);s.target.position.set(400,y,170);G.top.add(s,s.target);spots.push(s)}
+ {const bm=new T.MeshBasicMaterial({map:fade,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,forceSinglePass:true});
+  // five nested cones in one mesh: additive light adds up the same in any order, so one draw does it
+  const parts=[1,.8,.6,.42,.26].map(k=>new T.CylinderGeometry(7,15+75*k,380,32,1,true).toNonIndexed());
+  const pos=new Float32Array(parts.reduce((n,g)=>n+g.attributes.position.array.length,0)),uv=new Float32Array(pos.length/3*2);let i=0,j=0;
+  for(const g of parts){pos.set(g.attributes.position.array,i);uv.set(g.attributes.uv.array,j);i+=g.attributes.position.array.length;j+=g.attributes.uv.array.length;g.dispose()}
+  const cg=new T.BufferGeometry();cg.setAttribute('position',new T.BufferAttribute(pos,3));cg.setAttribute('uv',new T.BufferAttribute(uv,2));
+  const o=new T.Mesh(cg,bm);o.name='beam';o.position.set(89+191,y,188.6);o.rotation.z=H;o.visible=false;o.raycast=()=>{};G.top.add(o);beams.push(o)}
+ const s=new T.SpotLight(0xeaf2ff,0,1500,.34,.6,1);s.visible=false;s.position.set(92,y,188.6);s.target.position.set(400,y,170);G.top.add(s,s.target);spots.push(s)}
+// fewer draw calls: the small parts that share a material become one mesh per part group
+for(const k in G)mergeStatic(G[k]);
 // view
 let auto=null;const sph=(az,pol,r)=>new T.Vector3(r*Math.sin(pol)*Math.sin(az),r*Math.cos(pol),r*Math.sin(pol)*Math.cos(az));
 let dist=740;const FRONT=-1.05,BACK=1.95;
 function look(az){C.autoRotate=false;auto=az}
 cam.position.copy(sph(FRONT,1.18,dist));
 const size=()=>{const w=box.clientWidth,h=box.clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.fov=w<h*.95?38:32;cam.updateProjectionMatrix();wake()};
+const wake=()=>L.wake();
 C.addEventListener('start',()=>{auto=null;C.autoRotate=false});C.addEventListener('change',()=>wake());
 // controls: page buttons and the buttons on the model do the same thing
 function set(k,v){st[k]=v;const b=$('b-'+k);if(b)b.setAttribute('aria-pressed',!!v);
@@ -91,17 +97,17 @@ const hit=e=>{const r=R.domElement.getBoundingClientRect();v2.set((e.clientX-r.l
 R.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
 R.domElement.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<6){const a=hit(e);if(a)set(a,st[a]?0:1)}down=null});
 R.domElement.addEventListener('pointermove',e=>{if(e.pointerType=='mouse'&&!e.buttons)R.domElement.style.cursor=hit(e)?'pointer':'grab'});
-let raf=0,busy=0,last=0,vis=true;function wake(){busy=30;if(!raf&&vis)raf=requestAnimationFrame(tick)}
-function tick(t){raf=0;const dt=Math.min(.05,(t-last)/1000||.016);last=t;let mv=false;
+function tick(t,dt){let mv=false;
  for(const k in now){const d=+st[k]-now[k];if(Math.abs(d)>.002){now[k]+=still?d:d*Math.min(1,dt*7);mv=true}else now[k]=+st[k]}
  // the cover swings out, up and over onto the lid
  cover.rotation.y=now.open*4.56;
  const a=now.apart;G.lid.position.z=a*125;G.top.position.z=a*78;G.joiner.position.z=a*38;G.base.position.z=-a*18;G.cells.position.z=-a*18+0;
+ if(mv)R.shadowMap.needsUpdate=true; // the parts moved, so the shadows change; turning the view does not
  {const tr=now.cells>.01;if(body.transparent!=tr){body.transparent=tr;body.needsUpdate=true}}body.opacity=1-now.cells*.78;body.depthWrite=now.cells<.5;P['cell holder'].castShadow=now.cells<.5;
  G.cells.visible=now.cells>.01||a>.01;
  for(const m of leds)m.emissiveIntensity=now.power*1.5;bP.ring.emissiveIntensity=now.power*1.7;bL.ring.emissiveIntensity=now.lights*2;
  bP.cap.position.x=-1.4+now.power*1.1;bL.cap.position.x=-1.4+now.lights*1.1;
- for(const m of lamps)m.emissiveIntensity=now.lights*6;for(const o of beams){o.material.opacity=now.lights*.13;o.visible=now.lights>.01}for(const s of spots)s.intensity=now.lights*900;
+ for(const m of lamps)m.emissiveIntensity=now.lights*6;for(const o of beams){o.material.opacity=now.lights*.13;o.visible=now.lights>.01}for(const s of spots){s.intensity=now.lights*900;s.visible=now.lights>.01}
  key.intensity=2.6-now.lights*2.1;S.environmentIntensity=.95-now.lights*.72;box.style.setProperty('--dim',now.lights);
  cad.position.y=-102-a*45;
  const want=740+a*470+now.lights*200+(box.clientWidth<520?140:0);
@@ -109,9 +115,11 @@ function tick(t){raf=0;const dt=Math.min(.05,(t-last)/1000||.016);last=t;let mv=
  if(Math.abs(want-r)>1){r+=(want-r)*(still?1:Math.min(1,dt*5));mv=true}
  if(auto!==null){let d=auto-az;d=Math.atan2(Math.sin(d),Math.cos(d));if(Math.abs(d)<.01)auto=null;else{az+=still?d:d*Math.min(1,dt*4);pol+=(1.2-pol)*Math.min(1,dt*4);mv=true}}
  cam.position.copy(sph(az,pol,r));C.update(dt);
- R.render(S,cam);if(mv||C.autoRotate)busy=30;if(busy-->0&&vis)raf=requestAnimationFrame(tick)}
+ R.render(S,cam);return mv}
+const L=loop({box,R,quality,tick,controls:C});
 new ResizeObserver(size).observe(box);
-new IntersectionObserver(e=>{vis=e[0].isIntersecting;if(vis)wake()}).observe(box);
+// compile the lights-on shaders in idle time, so the first tap on Lights doesn't stall
+warm(R,S,cam,[on=>{for(const s of spots)s.visible=on}]);
 load.remove();$('panel').hidden=false;size();window.battery={set,look,C,cam,st,now};
 }
 bin('battery.bin').then(main).catch(e=>{console.error(e);load.innerHTML='<span class="en">The 3D model could not load on this device.</span><span class="he">המודל לא נטען במכשיר הזה.</span>'});
